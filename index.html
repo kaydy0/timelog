@@ -208,7 +208,7 @@ if(!d.acts){d.acts=[];for(const i of d.items){if(i.state==='todo')i.state='plan'
 return calc(d)}
 const getDay=k=>calc(days[k]||(days[k]=migrate(Object.assign(blank(),LS.get('d:'+k)||{}))));
 
-function push(k,obj){if(!col)return;clearTimeout(T[k]);T[k]=setTimeout(()=>{col.doc(k==='set'?'settings':k==='dump'?'dump':'d-'+k).set(clone(obj)).catch(()=>{})},700)}
+function push(k,obj){schedSync();return;clearTimeout(T[k]);T[k]=setTimeout(()=>{col.doc(k==='set'?'settings':k==='dump'?'dump':'d-'+k).set(clone(obj)).catch(()=>{})},700)}
 function touch(k){const d=days[k];calc(d);d.u=Date.now();LS.set('d:'+k,d);push(k,d)}
 function saveSet(){S.u=Date.now();LS.set('set',S);push('set',S)}
 function saveDump(){D.u=Date.now();LS.set('dump',D);push('dump',D)}
@@ -394,11 +394,13 @@ else setChange(t,ds)});
 function rSet(){$('#main').innerHTML=`
 <div class="box" style="margin-top:0"><p class="lbl">SHIFT BUTTONS · 이름 / 시작 / 길이</p>${S.presets.map((p,i)=>`<div class="setrow"><input type="text" data-pn="${i}" value="${esc(p.n)}" aria-label="근무 이름"><select data-ph="${i}" aria-label="시작">${['<option value="">근무 없음</option>',...[...Array(48)].map((_,j)=>`<option value="${j/2}" ${p.h===j/2?'selected':''}>${hm(j*30)}</option>`)].join('')}</select><select data-pl="${i}" aria-label="길이">${[...Array(17)].map((_,j)=>240+j*30).map(m=>`<option value="${m}" ${p.len===m?'selected':''}>${dur(m)}</option>`).join('')}</select></div><div class="code">루틴 ${p.r.length}개 ${p.r.length?`<button data-pr="${i}">비우기</button>`:''} · <button data-pd="${i}">근무 삭제</button></div>`).join('')}<button class="full" id="addp">+ 근무 추가</button><div class="setrow" style="grid-template-columns:minmax(0,1fr) 120px"><span style="font-size:13px">사진으로 새로 만들 근무 길이</span><select id="wlen">${[...Array(17)].map((_,j)=>240+j*30).map(m=>`<option value="${m}" ${(S.wlen||540)===m?'selected':''}>${dur(m)}</option>`).join('')}</select></div><p class="note">시작은 30분 단위, 길이는 휴게시간 포함. 스케줄표 사진을 읽을 땐 출근 시각으로 근무를 맞추고, 처음 보는 시각이면 위 길이로 새 근무를 만들어요.</p></div>
 <div class="box"><p class="lbl">HABITS · 매일 할 습관</p>${S.habits.map((h,i)=>`<div class="cat"><input type="text" data-hn="${i}" value="${esc(h.n)}" aria-label="습관 이름"><button data-hd="${i}">삭제</button></div>`).join('')}<form class="add" id="habf" style="margin-top:6px"><input type="text" id="habi" placeholder="예: 물 2L, 영어 20분, 스트레칭" autocomplete="off" aria-label="습관 추가"><button aria-label="추가">+</button></form><p class="note">데일리에서 체크하고, 먼슬리에서 한 달 기록을 봐요.</p></div>
+<div class="box"><p class="lbl">SYNC · 폰·아이패드 연동</p>${GH?`<p class="note" style="color:var(--ink)">연결됨: ${esc(GH.repo)}</p><p class="note" id="ghst">${esc(GH.msg||'')}</p><div class="acts"><button id="ghnow">지금 동기화</button><button id="ghoff">연결 끊기</button></div>`:`<input type="text" id="ghrepo" placeholder="아이디/저장소 (예: kaydy0/timelog-data)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="저장소"><input type="text" id="ghtok" placeholder="열쇠(토큰) 붙여넣기" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="열쇠" style="margin-top:6px;-webkit-text-security:disc"><button class="full on" id="ghsave">연결하기</button><p class="note" id="ghst">폰과 아이패드에 같은 저장소와 열쇠를 넣으면 기록이 자동으로 이어져요.</p>`}</div>
 <div class="box"><p class="lbl">BACKUP</p><button class="full" id="dl">백업 파일로 저장</button><label class="full" style="display:flex;align-items:center;justify-content:center;min-height:40px;border:1px solid var(--ink);margin-top:8px;cursor:pointer">백업 파일 불러오기<input type="file" id="ul" accept=".json,application/json" hidden></label><button class="full" id="exp">전체 기록 복사하기</button><textarea id="imp" placeholder="복사해 둔 백업을 여기에 붙여넣기"></textarea><button class="full" id="impb">붙여넣은 백업 불러오기</button><p class="note" id="bmsg">기록은 이 기기의 이 브라우저에만 저장돼요. 다른 기기로 옮길 땐 백업 파일을 쓰고, 가끔 백업해 두세요.</p></div>
 <div class="box"><p class="lbl">DAY STARTS AT</p><select id="start">${[...Array(13)].map((_,h)=>`<option value="${h}" ${S.start===h?'selected':''}>${hm(h*60)}</option>`).join('')}</select><p class="note">야간 근무도 한 페이지에 보이도록 기본 06:00. 새로 만드는 날부터 적용돼요.</p></div>`}
 function backupTxt(){const all={};for(const k of LS.keys())all[k]=LS.get('d:'+k);for(const[k,v]of Object.entries(days))if(v.u)all[k]=v;return JSON.stringify({settings:S,dump:D,days:all})}
 function importTxt(txt){const o=JSON.parse(txt);if(o.settings){S=Object.assign(clone(DEF),o.settings);saveSet()}if(o.dump){D=Object.assign({list:[]},o.dump);saveDump()}for(const[k,v]of Object.entries(o.days||{})){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;days[k]=migrate(Object.assign(blank(),v));touch(k)}}
 function setClick(t,c){let x;
+if(t.id==='ghsave'){ghConnect();return}if(t.id==='ghnow'){sync();return}if(t.id==='ghoff'){GH=null;LS.set('gh',null);rSet();return}
 if(t.id==='dl'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupTxt()],{type:'application/json'}));a.download='timelog-backup-'+logicalToday()+'.json';document.body.append(a);a.click();a.remove();$('#bmsg').textContent='백업 파일을 저장했어요.';return}
 if(x=c('[data-hd]')){S.habits.splice(+x.dataset.hd,1);saveSet();rSet()}
 else if(x=c('[data-pr]')){S.presets[+x.dataset.pr].r=[];saveSet();rSet()}
@@ -417,7 +419,32 @@ else if(t.id==='wlen'){S.wlen=+t.value;saveSet()}
 else if(t.id==='start'){S.start=+t.value;saveSet()}
 else if(t.id==='ul'&&t.files[0]){t.files[0].text().then(txt=>{try{importTxt(txt);rSet();$('#bmsg').textContent='백업을 불러왔어요.'}catch(err){$('#bmsg').textContent='백업 파일 형식이 맞지 않아요.'}})}}
 
-render();
+let GH=LS.get('gh'),ghT=null,ghBusy=false;
+const b64e=s=>btoa(unescape(encodeURIComponent(s))),b64d=s=>decodeURIComponent(escape(atob(String(s).replace(/\s/g,''))));
+function ghMsg(t){if(GH)GH.msg=t;const e=$('#ghst');if(e)e.textContent=t}
+function schedSync(){if(!GH)return;clearTimeout(ghT);ghT=setTimeout(sync,3000)}
+function ghReq(path,opt={},g=GH){return fetch(`https://api.github.com/repos/${g.repo}${path}`,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}})}
+function localAll(){const all={};for(const k of LS.keys())all[k]=LS.get('d:'+k);for(const[k,v]of Object.entries(days))if(v.u)all[k]=v;return all}
+async function sync(retry){if(!GH||ghBusy)return;if(!navigator.onLine){ghMsg('오프라인 · 연결되면 동기화해요');return}ghBusy=true;ghMsg('동기화 중…');
+try{const r=await ghReq('/contents/data.json');let rem={days:{}},sha=null;
+if(r.status===200){const j=await r.json();sha=j.sha;if(j.content)rem=JSON.parse(b64d(j.content))}else if(r.status!==404)throw r.status;
+let changed=false,need=false;
+if(rem.settings&&(rem.settings.u||0)>(S.u||0)){S=Object.assign(clone(DEF),rem.settings);LS.set('set',S);changed=true}else if((S.u||0)>(rem.settings?.u||0))need=true;
+if(rem.dump&&(rem.dump.u||0)>(D.u||0)){D=Object.assign({list:[]},rem.dump);LS.set('dump',D);changed=true}else if((D.u||0)>(rem.dump?.u||0))need=true;
+const rd=rem.days||{},loc=localAll();for(const[k,v]of Object.entries(rd)){const l=loc[k];if(v&&(!l||(v.u||0)>(l.u||0))){days[k]=migrate(Object.assign(blank(),v));LS.set('d:'+k,days[k]);changed=true}}
+for(const[k,v]of Object.entries(localAll()))if(v&&v.u&&(!rd[k]||v.u>(rd[k].u||0)))need=true;
+if(need){const p=await ghReq('/contents/data.json',{method:'PUT',body:JSON.stringify({message:'sync',content:b64e(JSON.stringify({settings:S,dump:D,days:localAll()})),...(sha?{sha}:{})})});if((p.status===409||p.status===422)&&!retry){ghBusy=false;return sync(true)}if(!p.ok)throw p.status}
+const n=new Date();ghMsg(`동기화됨 ${hm(n.getHours()*60+n.getMinutes())}`);if(changed&&tab!=='set'&&$('#sheet').hidden&&!drag&&!gd)render()}
+catch(e){ghMsg(e===401?'열쇠가 맞지 않거나 만료됐어요. 새 열쇠로 다시 연결해 주세요.':e===404?'저장소를 찾을 수 없어요. 이름과 열쇠의 저장소 범위를 확인해 주세요.':e===403?'열쇠 권한이 부족해요. Contents를 Read and write로 해주세요.':'동기화하지 못했어요. 잠시 뒤 다시 해볼게요.')}ghBusy=false}
+async function ghConnect(){const repo=$('#ghrepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),token=$('#ghtok').value.trim(),st=$('#ghst');
+if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){st.textContent='저장소(아이디/이름)와 열쇠를 모두 넣어 주세요.';return}st.textContent='확인 중…';
+try{const r=await ghReq('',{},{repo,token});if(r.status===401){st.textContent='열쇠가 맞지 않아요. 다시 복사해서 붙여넣어 주세요.';return}if(!r.ok){st.textContent='저장소를 찾을 수 없어요. 이름이 맞는지, 열쇠가 이 저장소를 열 수 있는지 확인해 주세요.';return}
+const j=await r.json();if(j.permissions&&!j.permissions.push){st.textContent='열쇠에 쓰기 권한이 없어요. Contents를 Read and write로 해주세요.';return}
+GH={repo,token};LS.set('gh',{repo,token});rSet();sync()}catch(e){st.textContent='연결하지 못했어요. 인터넷을 확인해 주세요.'}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+setInterval(()=>{if(GH&&document.visibilityState==='visible')sync()},90000);
+
+render();if(GH)sync();
 setInterval(()=>{if(tab==='day'&&cur===logicalToday()&&$('#sheet').hidden&&!drag&&!gd)rTl()},60000);
 
 }
